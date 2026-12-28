@@ -52,6 +52,15 @@ RSpec.describe TTFunk::Table::Cff::FdSelector do
       expect(fd_selector.encode(charmap)).to eq("\x00\x01\x02\x04\x06")
     end
 
+    it 'encodes one entry per glyph when characters share a glyph' do
+      charmap = {
+        0x20 => { old: 1, new: 1 },
+        0x22 => { old: 3, new: 2 },
+        0xA0 => { old: 1, new: 1 },
+      }
+      expect(fd_selector.encode(charmap)).to eq("\x00\x01\x02\x04")
+    end
+
     it 'includes .notdef FD entry at index 0 when charmap lacks GID 0' do
       charmap = {
         0x20 => { old: 1, new: 1 },

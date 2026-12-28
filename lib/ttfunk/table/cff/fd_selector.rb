@@ -96,6 +96,7 @@ module TTFunk
           new_indices =
             charmap
               .reject { |code, mapping| mapping[:new].zero? && !code.zero? }
+              .uniq { |_code, mapping| mapping[:new] }
               .sort_by { |_code, mapping| mapping[:new] }
               .map { |(_code, mapping)| [mapping[:new], self[mapping[:old]]] }
 

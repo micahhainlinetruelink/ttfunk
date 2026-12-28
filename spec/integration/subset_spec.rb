@@ -156,6 +156,30 @@ describe 'subsetting' do # rubocop: disable RSpec/DescribeClass
     end
   end
 
+  %w[AlbertTextBold NotoSansCJKsc-Thin].each do |font_name|
+    it "keeps CFF glyphs aligned when characters share a glyph in #{font_name}" do
+      font = TTFunk::File.open(test_font(font_name, :otf))
+      original_cmap = font.cmap.unicode.first
+      nbsp = 0xA0
+      expect(original_cmap[nbsp]).to eq(original_cmap[space_char])
+
+      subset = TTFunk::Subset.for(font, :unicode_8bit)
+      characters = [space_char, nbsp, *'Az'.codepoints]
+      characters.each { |character| subset.use(character) }
+      new_font = TTFunk::File.new(subset.encode)
+
+      original_charstrings = font.cff.top_index[0].charstrings_index
+      new_charstrings = new_font.cff.top_index[0].charstrings_index
+      expect(new_charstrings.items_count).to eq(new_font.maximum_profile.num_glyphs)
+
+      characters.each do |character|
+        new_gid = new_font.cmap.tables.first[subset.from_unicode(character)]
+        expect(new_charstrings[new_gid].path.commands)
+          .to eq(original_charstrings[original_cmap[character]].path.commands)
+      end
+    end
+  end
+
   it 'sorts records in the name table correctly' do
     font = TTFunk::File.open(test_font('DejaVuSans'))
 

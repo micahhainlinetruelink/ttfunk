@@ -18,6 +18,15 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
   Thomas Dy
 
+* CFF subsets with characters that share a glyph
+
+  Some fonts use the same glyph for multiple characters, e.g. space and
+  no-break space. Charstrings, charset, encoding, and FD selector were encoded
+  with an entry per character instead of an entry per glyph. All the following
+  glyphs were shifted and rendered incorrectly.
+
+  Micah Hainline
+
 ## [1.8.0][] - 2024-03-05
 
 ### Fixed

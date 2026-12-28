@@ -81,6 +81,24 @@ RSpec.describe TTFunk::Table::Cff::Encoding do
       # rubocop: enable RSpec/AnyInstance
     end
 
+    context 'when multiple codes map to the same glyph' do
+      let(:charmap) do
+        {
+          0x20 => { old: 7, new: 1 },
+          0x23 => { old: 4, new: 2 },
+          0x29 => { old: 7, new: 1 },
+        }
+      end
+
+      it 'encodes additional codes in the supplement' do
+        sid = font.cff.top_index[0].charset.sid_for(7)
+
+        # format with the supplement bit (0x80), codes count, codes,
+        # supplement count, supplement code, SID
+        expect(encoded).to eq([0x80, 2, 0x20, 0x23, 1, 0x29, sid].pack('C6n'))
+      end
+    end
+
     context 'when the subset contains sequential codes' do
       let(:charmap) do
         # i.e. the first 20 characters, in order

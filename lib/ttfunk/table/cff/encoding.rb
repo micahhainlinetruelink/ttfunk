@@ -7,6 +7,9 @@ module TTFunk
       class Encoding < TTFunk::SubTable
         include Enumerable
 
+        # High-order bit of the format byte. Set when a supplement is present.
+        SUPPLEMENT_FLAG = 0x80
+
         # Predefined Standard Encoding ID.
         STANDARD_ENCODING_ID = 0
 
@@ -124,11 +127,17 @@ module TTFunk
 
           return encode_supplemental(charmap) if supplemental?
 
-          codes =
+          mappings =
             charmap
               .reject { |_code, mapping| mapping[:new].zero? }
-              .sort_by { |_code, mapping| mapping[:new] }
-              .map { |(code, _m)| code }
+              .sort_by { |code, mapping| [mapping[:new], code] }
+
+          # The main table has exactly one code per glyph. Any other codes of
+          # the same glyph go to the supplement.
+          primary = mappings.uniq { |_code, mapping| mapping[:new] }
+          supplement = encode_supplement(mappings - primary)
+          supplement_flag = supplement.empty? ? 0 : SUPPLEMENT_FLAG
+          codes = primary.map(&:first)
 
           ranges = TTFunk::BinUtils.rangify(codes)
 
@@ -141,12 +150,12 @@ module TTFunk
           total_array_size = codes.size * element_width(:array_format)
 
           if total_array_size <= total_range_size
-            ([format_int(:array_format), codes.size] + codes).pack('C*')
+            ([format_int(:array_format) | supplement_flag, codes.size] + codes).pack('C*') + supplement
           else
             element_fmt = element_format(:range_format)
-            result = [format_int(:range_format), ranges.size].pack('CC')
+            result = [format_int(:range_format) | supplement_flag, ranges.size].pack('CC')
             ranges.each { |range| result << range.pack(element_fmt) }
-            result
+            result << supplement
           end
         end
 
@@ -159,6 +168,16 @@ module TTFunk
         end
 
         private
+
+        # Supplement maps additional codes to glyph names (SIDs), not glyph IDs.
+        def encode_supplement(mappings)
+          entries = mappings.select { |code, _mapping| code <= 0xFF }
+          return ''.b if entries.empty? || top_dict.charset.nil?
+
+          entries.reduce([entries.size].pack('C')) do |result, (code, mapping)|
+            result << [code, top_dict.charset.sid_for(mapping[:old])].pack('Cn')
+          end
+        end
 
         def encode_supplemental(charmap)
           new_entries =
