@@ -18,6 +18,28 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
   Thomas Dy
 
+* CFF subsets with characters that share a glyph
+
+  Some fonts use the same glyph for multiple characters, e.g. space and
+  no-break space. Charstrings, charset, encoding, and FD selector were encoded
+  with an entry per character instead of an entry per glyph. All the following
+  glyphs were shifted and rendered incorrectly.
+
+  Micah Hainline
+
+* CFF encoding in subsets of CID-keyed fonts
+
+  CID-keyed fonts must not have an encoding but subsets always had one. Browsers
+  refused to load such fonts.
+
+  Micah Hainline
+
+* Parsing of CFF encodings with supplements
+
+  Encodings that list additional codes for some glyphs were parsed incorrectly.
+
+  Micah Hainline
+
 ## [1.8.0][] - 2024-03-05
 
 ### Fixed

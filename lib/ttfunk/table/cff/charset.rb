@@ -155,6 +155,7 @@ module TTFunk
             charmap
               .values
               .reject { |mapping| mapping[:new].zero? }
+              .uniq { |mapping| mapping[:new] }
               .sort_by { |mapping| mapping[:new] }
               .map { |mapping| sid_for(mapping[:old]) }
 
@@ -186,8 +187,10 @@ module TTFunk
           end
         end
 
-        private
-
+        # Get string ID (CID in CID-keyed fonts) for glyph ID.
+        #
+        # @param glyph_id [Integer]
+        # @return [Integer]
         def sid_for(glyph_id)
           return 0 if glyph_id.zero?
 
@@ -209,6 +212,8 @@ module TTFunk
             end
           end
         end
+
+        private
 
         def find_string(sid)
           if offset

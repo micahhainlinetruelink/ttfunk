@@ -138,6 +138,71 @@ describe 'subsetting' do # rubocop: disable RSpec/DescribeClass
     expect(format04.code_map[0xFFFF]).to eq(0)
   end
 
+  it 'keeps .notdef at GID 0 in a CFF subset without code 0' do
+    font = TTFunk::File.open(test_font('Exo-Regular', :otf))
+    euro = 0x20AC
+
+    subset = TTFunk::Subset.for(font, :unicode_8bit)
+    subset.use(euro)
+    new_font = TTFunk::File.new(subset.encode)
+
+    original_charstrings = font.cff.top_index[0].charstrings_index
+    new_charstrings = new_font.cff.top_index[0].charstrings_index
+    old_gids = [0, font.cmap.unicode.first[space_char], font.cmap.unicode.first[euro]]
+
+    expect(new_font.cff.top_index[0].charset.to_a).to eq(%w[.notdef space Euro])
+    old_gids.each_with_index do |old_gid, new_gid|
+      expect(new_charstrings[new_gid].path.commands).to eq(original_charstrings[old_gid].path.commands)
+    end
+  end
+
+  %w[AlbertTextBold NotoSansCJKsc-Thin].each do |font_name|
+    it "keeps CFF glyphs aligned when characters share a glyph in #{font_name}" do
+      font = TTFunk::File.open(test_font(font_name, :otf))
+      original_cmap = font.cmap.unicode.first
+      nbsp = 0xA0
+      expect(original_cmap[nbsp]).to eq(original_cmap[space_char])
+
+      subset = TTFunk::Subset.for(font, :unicode_8bit)
+      characters = [space_char, nbsp, *'Az'.codepoints]
+      characters.each { |character| subset.use(character) }
+      new_font = TTFunk::File.new(subset.encode)
+
+      original_charstrings = font.cff.top_index[0].charstrings_index
+      new_charstrings = new_font.cff.top_index[0].charstrings_index
+      expect(new_charstrings.items_count).to eq(new_font.maximum_profile.num_glyphs)
+
+      characters.each do |character|
+        new_gid = new_font.cmap.tables.first[subset.from_unicode(character)]
+        expect(new_charstrings[new_gid].path.commands)
+          .to eq(original_charstrings[original_cmap[character]].path.commands)
+      end
+    end
+  end
+
+  it 'can read additional codes of a shared glyph from a CFF subset' do
+    font = TTFunk::File.open(test_font('AlbertTextBold', :otf))
+    subset = TTFunk::Subset.for(font, :mac_roman)
+    no_break_space = subset.from_unicode(0xA0)
+    subset.use(0xA0)
+    subset.use('A'.ord)
+    top_dict = TTFunk::File.new(subset.encode).cff.top_index[0]
+
+    expect(top_dict.encoding.to_a).to eq([0, 0x20, 0x41])
+    expect(top_dict.encoding.supplement).to eq(no_break_space => top_dict.charset.sid_for(1))
+  end
+
+  { 'NotoSansCJKsc-Thin' => false, 'Exo-Regular' => true }.each do |font_name, has_encoding|
+    it "#{has_encoding ? 'writes' : 'does not write'} a CFF encoding in #{font_name}" do
+      font = TTFunk::File.open(test_font(font_name, :otf))
+      subset = TTFunk::Subset.for(font, :unicode)
+      subset.use('A'.ord)
+      top_dict = TTFunk::File.new(subset.encode).cff.top_index[0]
+
+      expect(top_dict.encoding.nil?).to be(!has_encoding)
+    end
+  end
+
   it 'sorts records in the name table correctly' do
     font = TTFunk::File.open(test_font('DejaVuSans'))
 
