@@ -186,5 +186,16 @@ RSpec.describe TTFunk::Table::Cff::Charset do
         expect(sids).to eq([1, 10, 5, 8, 3])
       end
     end
+
+    context 'when runs of sequential SIDs are not in ascending order' do
+      let(:charmap) do
+        [*11..20, *1..10].each_with_index.to_h { |old, i| [0x20 + i, { old: old, new: i + 1 }] }
+      end
+
+      it 'encodes each run as a range' do
+        # format (0x01), then start SID (2 bytes) and rest (1 byte) of each run
+        expect(encoded.bytes).to eq([0x01, 0x00, 0x0B, 0x09, 0x00, 0x01, 0x09])
+      end
+    end
   end
 end

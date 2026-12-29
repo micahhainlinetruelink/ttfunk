@@ -46,5 +46,11 @@ RSpec.describe TTFunk::BinUtils do
 
       it { is_expected.to eq([[1, 3], [6, 0], [8, 2]]) }
     end
+
+    context 'with values that are not in ascending order' do
+      let(:values) { [5, 6, 3, 2, 7, 8, 8] }
+
+      it { is_expected.to eq([[5, 1], [3, 0], [2, 0], [7, 1], [8, 0]]) }
+    end
   end
 end

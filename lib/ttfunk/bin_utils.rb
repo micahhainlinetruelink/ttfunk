@@ -53,14 +53,15 @@ module TTFunk
     end
     module_function :twos_comp_to_int
 
-    # Turns a (sorted) sequence of values into a series of two-element arrays
-    # where the first element is the start and the second is the length.
+    # Turns a sequence of values into a series of two-element arrays, one for
+    # each run of consecutive values. The first element is the start and the
+    # second is the number of values that follow it. Order of values is kept.
     #
     # @param values [Array<Integer>]
     # @return [Array<Array(Integer, Integer)>]
     def rangify(values)
       values
-        .slice_when { |a, b| b - a > 1 }
+        .slice_when { |a, b| b - a != 1 }
         .map { |span| [span.first, span.length - 1] }
     end
     module_function :rangify
