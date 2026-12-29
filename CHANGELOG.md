@@ -34,6 +34,12 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
   Micah Hainline
 
+* Parsing of CFF encodings with supplements
+
+  Encodings that list additional codes for some glyphs were parsed incorrectly.
+
+  Micah Hainline
+
 ## [1.8.0][] - 2024-03-05
 
 ### Fixed

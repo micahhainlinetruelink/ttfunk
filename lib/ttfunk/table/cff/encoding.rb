@@ -10,6 +10,9 @@ module TTFunk
         # High-order bit of the format byte. Set when a supplement is present.
         SUPPLEMENT_FLAG = 0x80
 
+        # Size of a supplement entry: code and SID.
+        SUPPLEMENT_ENTRY_SIZE = 3
+
         # Predefined Standard Encoding ID.
         STANDARD_ENCODING_ID = 0
 
@@ -50,6 +53,11 @@ module TTFunk
         # @return [Integer]
         attr_reader :offset_or_id
 
+        # Additional codes of glyphs that have more than one.
+        # @return [Hash{Integer => Integer}] keys are character codes, values
+        #   are glyph SIDs.
+        attr_reader :supplement
+
         # @overload initialize(top_dict, file, offset = nil, length = nil)
         #   @param top_dict [TTFunk::Table:Cff::TopDict]
         #   @param file [TTFunk::File]
@@ -65,10 +73,9 @@ module TTFunk
 
           if offset
             super(file, offset, length)
-            @supplemental = format >> 7 == 1
           else
             @items_count = self.class.codes_for_encoding_id(offset_or_id).size
-            @supplemental = false
+            @supplement = {}
           end
         end
 
@@ -125,8 +132,6 @@ module TTFunk
           # standard encoding so we don't even attempt to see if it matches. We
           # assume it's different and just encode it anew.
 
-          return encode_supplemental(charmap) if supplemental?
-
           mappings =
             charmap
               .reject { |_code, mapping| mapping[:new].zero? }
@@ -163,8 +168,7 @@ module TTFunk
         #
         # @return [Boolean]
         def supplemental?
-          # high-order bit set to 1 indicates supplemental encoding
-          @supplemental
+          !supplement.empty?
         end
 
         private
@@ -179,22 +183,6 @@ module TTFunk
           end
         end
 
-        def encode_supplemental(charmap)
-          new_entries =
-            charmap
-              .reject { |_code, mapping| mapping[:new].zero? }
-              .transform_values { |mapping| mapping[:new] }
-
-          result = [format_int(:supplemental), new_entries.size].pack('CC')
-          fmt = element_format(:supplemental)
-
-          new_entries.each do |code, new_gid|
-            result << [code, new_gid].pack(fmt)
-          end
-
-          result
-        end
-
         def code_for(glyph_id)
           return 0 if glyph_id.zero?
 
@@ -203,7 +191,7 @@ module TTFunk
           return glyph_id unless offset
 
           case format_sym
-          when :array_format, :supplemental
+          when :array_format
             @entries[glyph_id]
 
           when :range_format
@@ -222,13 +210,15 @@ module TTFunk
         end
 
         def parse!
-          @format, entry_count = read(2, 'C*')
-          @length = entry_count * element_width
+          format_byte, entry_count = read(2, 'C*')
+          @format = format_byte & ~SUPPLEMENT_FLAG
+          entries_length = entry_count * element_width
+          @length = 2 + entries_length
 
           case format_sym
           when :array_format
             @items_count = entry_count
-            @entries = OneBasedArray.new(read(length, 'C*'))
+            @entries = OneBasedArray.new(read(entries_length, 'C*'))
 
           when :range_format
             @entries = []
@@ -239,45 +229,39 @@ module TTFunk
               @entries << (code..(code + num_left))
               @items_count += num_left + 1
             end
-
-          when :supplemental
-            @entries = {}
-            @items_count = entry_count
-
-            entry_count.times do
-              code, glyph = read(element_width, element_format)
-              @entries[code] = glyph
-            end
           end
+
+          @supplement = format_byte.anybits?(SUPPLEMENT_FLAG) ? parse_supplement : {}
+        end
+
+        def parse_supplement
+          count = read(1, 'C').first
+          @length += 1 + (count * SUPPLEMENT_ENTRY_SIZE)
+          Array.new(count) { read(SUPPLEMENT_ENTRY_SIZE, 'Cn') }.to_h
         end
 
         def element_format(fmt = format_sym)
           {
             array_format: 'C',
             range_format: 'CC',
-            supplemental: 'Cn',
           }[fmt]
         end
 
-        # @TODO: handle supplemental encoding (necessary?)
         def element_width(fmt = format_sym)
           case fmt
           when :array_format then 1
           when :range_format then 2
-          when :supplemental then 3
           else
             raise Error, "'#{fmt}' is an unsupported encoding format"
           end
         end
 
         def format_sym
-          return :supplemental if supplemental?
-
           case @format
           when 0 then :array_format
           when 1 then :range_format
           else
-            raise Error, "unsupported charset format '#{fmt}'"
+            raise Error, "unsupported encoding format '#{@format}'"
           end
         end
 
@@ -285,7 +269,6 @@ module TTFunk
           case sym
           when :array_format then 0
           when :range_format then 1
-          when :supplemental then 129
           else
             raise Error, "unsupported charset format '#{sym}'"
           end

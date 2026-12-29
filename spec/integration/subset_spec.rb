@@ -180,6 +180,18 @@ describe 'subsetting' do # rubocop: disable RSpec/DescribeClass
     end
   end
 
+  it 'can read additional codes of a shared glyph from a CFF subset' do
+    font = TTFunk::File.open(test_font('AlbertTextBold', :otf))
+    subset = TTFunk::Subset.for(font, :mac_roman)
+    no_break_space = subset.from_unicode(0xA0)
+    subset.use(0xA0)
+    subset.use('A'.ord)
+    top_dict = TTFunk::File.new(subset.encode).cff.top_index[0]
+
+    expect(top_dict.encoding.to_a).to eq([0, 0x20, 0x41])
+    expect(top_dict.encoding.supplement).to eq(no_break_space => top_dict.charset.sid_for(1))
+  end
+
   { 'NotoSansCJKsc-Thin' => false, 'Exo-Regular' => true }.each do |font_name, has_encoding|
     it "#{has_encoding ? 'writes' : 'does not write'} a CFF encoding in #{font_name}" do
       font = TTFunk::File.open(test_font(font_name, :otf))
