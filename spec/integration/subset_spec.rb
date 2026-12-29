@@ -180,6 +180,17 @@ describe 'subsetting' do # rubocop: disable RSpec/DescribeClass
     end
   end
 
+  { 'NotoSansCJKsc-Thin' => false, 'Exo-Regular' => true }.each do |font_name, has_encoding|
+    it "#{has_encoding ? 'writes' : 'does not write'} a CFF encoding in #{font_name}" do
+      font = TTFunk::File.open(test_font(font_name, :otf))
+      subset = TTFunk::Subset.for(font, :unicode)
+      subset.use('A'.ord)
+      top_dict = TTFunk::File.new(subset.encode).cff.top_index[0]
+
+      expect(top_dict.encoding.nil?).to be(!has_encoding)
+    end
+  end
+
   it 'sorts records in the name table correctly' do
     font = TTFunk::File.open(test_font('DejaVuSans'))
 

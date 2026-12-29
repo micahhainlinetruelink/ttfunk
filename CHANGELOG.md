@@ -27,6 +27,13 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
   Micah Hainline
 
+* CFF encoding in subsets of CID-keyed fonts
+
+  CID-keyed fonts must not have an encoding but subsets always had one. Browsers
+  refused to load such fonts.
+
+  Micah Hainline
+
 ## [1.8.0][] - 2024-03-05
 
 ### Fixed
